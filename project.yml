@@ -7,7 +7,6 @@ options:
 packages:
   Supabase:
     url: https://github.com/supabase/supabase-swift.git
-
     from: 2.0.0
 
 targets:
@@ -21,6 +20,7 @@ targets:
         product: Supabase
     settings:
       base:
+        GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: "Fon-x"
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
