@@ -15,12 +15,13 @@ workflows:
             -scheme FonX \
             -configuration Release \
             -sdk iphoneos \
+            -derivedDataPath build \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             build
           mkdir -p Payload
-          cp -r ~/Library/Developer/Xcode/DerivedData/FonX-*/Build/Products/Release-iphoneos/FonX.app Payload/
+          cp -r build/Build/Products/Release-iphoneos/FonX.app Payload/
           zip -r Fon-x.ipa Payload
     artifacts:
       - Fon-x.ipa
