@@ -138,18 +138,28 @@ struct MsgRow: View {
         }
     }
 }
-let done: (Data, Bool) -> Void; @Environment(.dismiss) var dismiss
-func makeUIViewController(context: Context) -> UIImagePickerController {
-let p = UIImagePickerController(); p.sourceType = .camera; p.mediaTypes = ["public.image", "public.movie"]; p.delegate = context.coordinator; return p
-}
-func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
-func makeCoordinator() -> Coord { Coord(self) }
-class Coord: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-let p: CamView; init(_ p: CamView) { self.p = p }
-func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey : Any]) {
-if let v = info[.mediaURL] as? URL, let d = try? Data(contentsOf: v) { p.done(d, true) }
-else if let i = info[.originalImage] as? UIImage, let d = i.jpegData(compressionQuality: 0.7) { p.done(d, false) }
-p.dismiss()
-         }
-     }
+
+struct CamView: UIViewControllerRepresentable {
+    let done: (Data, Bool) -> Void
+    @Environment(\.dismiss) var dismiss
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let p = UIImagePickerController()
+        p.sourceType = .camera
+        p.mediaTypes = ["public.image", "public.movie"]
+        p.delegate = context.coordinator
+        return p
+    }
+    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
+    func makeCoordinator() -> Coord { Coord(self) }
+
+    class Coord: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let p: CamView
+        init(_ p: CamView) { self.p = p }
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey : Any]) {
+            if let v = info[.mediaURL] as? URL, let d = try? Data(contentsOf: v) { p.done(d, true) }
+            else if let i = info[.originalImage] as? UIImage, let d = i.jpegData(compressionQuality: 0.7) { p.done(d, false) }
+            p.dismiss()
+        }
+    }
 }
