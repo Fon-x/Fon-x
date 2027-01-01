@@ -1,127 +1,299 @@
 import SwiftUI
+import AVFoundation
 
-struct ChatMsg: Codable, Identifiable, Equatable {
-    let id: Int?
-    let sender: String
-    let content: String
+enum FonTheme: String, CaseIterable, Identifiable {
+    case night = "Ночь (ТГ)"
+    case day = "Классика"
+    case emerald = "Изумруд"
+    case neon = "Закат Неон"
+    var id: String { rawValue }
+
+    var gradient: [Color] {
+        switch self {
+        case .night: return [Color(red: 0.06, green: 0.09, blue: 0.18), Color(red: 0.11, green: 0.18, blue: 0.34)]
+        case .day: return [Color(red: 0.85, green: 0.92, blue: 0.99), Color(red: 0.95, green: 0.97, blue: 1.0)]
+        case .emerald: return [Color(red: 0.04, green: 0.18, blue: 0.15), Color(red: 0.08, green: 0.32, blue: 0.25)]
+        case .neon: return [Color(red: 0.18, green: 0.05, blue: 0.25), Color(red: 0.38, green: 0.10, blue: 0.35)]
+        }
+    }
+    var accent: Color {
+        switch self {
+        case .night: return .cyan
+        case .day: return .blue
+        case .emerald: return .mint
+        case .neon: return .pink
+        }
+    }
+    var isDark: Bool { self != .day }
 }
 
 struct ContentView: View {
-    // ВСТАВЬ СВОИ ДАННЫЕ ИЗ SUPABASE:
-    let supabaseURL = "https://rmirzijdarlvkytxuxnv.supabase.co"
-    let supabaseKey = "sb_publishable_12gPTecGH5uqs5me57Yy9g_IoJzYZBA"
-
+    @StateObject private var store = FonStore()
     @AppStorage("fonx_user") private var username = ""
+    @AppStorage("fonx_theme") private var themeRaw = FonTheme.night.rawValue
+
     @State private var nickInput = ""
-    @State private var textInput = ""
-    @State private var messages: [ChatMsg] = []
-    @State private var timer: Timer?
+    @State private var newChatPartner = ""
+    @State private var showNewChatAlert = false
+    @State private var showCallScreen = false
+    @State private var bioInput = ""
+    @State private var avatarInput = "😎"
+
+    var theme: FonTheme { FonTheme(rawValue: themeRaw) ?? .night }
+
+    var chatRooms: [(id: String, title: String, avatar: String, lastMsg: String)] {
+        var rooms: [(String, String, String, String)] = []
+        let genMsgs = store.messages.filter { ($0.room ?? "general") == "general" }
+        rooms.append(("general", "Общий чат Fon-x", "🌐", genMsgs.last?.content ?? "Напиши первым!"))
+
+        var partners = Set<String>()
+        for m in store.messages {
+            let r = m.room ?? "general"
+            if r.hasPrefix("dm_") {
+                let parts = r.replacingOccurrences(of: "dm_", with: "").split(separator: "_").map(String.init)
+                if parts.contains(username), let other = parts.first(where: { $0 != username }) {
+                    partners.insert(other)
+                }
+            }
+        }
+        for p in partners.sorted() {
+            let rid = makeRoomId(username, p)
+            let last = store.messages.filter { $0.room == rid }.last?.content ?? "Личный чат"
+            let av = store.profiles[p]?.avatar ?? "👤"
+            rooms.append((rid, p, av, last))
+        }
+        return rooms
+    }
+
+    func makeRoomId(_ a: String, _ b: String) -> String {
+        let sorted = [a, b].sorted()
+        return "dm_\(sorted[0])_\(sorted[1])"
+    }
 
     var body: some View {
-        if username.isEmpty {
-            VStack(spacing: 20) {
-                Text("Fon-x")
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
-                TextField("Твой ник...", text: $nickInput)
-                    .textFieldStyle(.roundedBorder)
-                    .padding(.horizontal, 40)
-                Button("Войти") {
-                    let clean = nickInput.trimmingCharacters(in: .whitespaces)
-                    if !clean.isEmpty { username = clean }
+        ZStack {
+            LinearGradient(colors: theme.gradient, startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+
+            if username.isEmpty {
+                VStack(spacing: 20) {
+                    Text("Fon-x")
+                        .font(.system(size: 44, weight: .heavy, design: .rounded))
+                        .foregroundStyle(theme.isDark ? .white : .black)
+                    TextField("Придумай свой ник...", text: $nickInput)
+                        .padding().background(.ultraThinMaterial).clipShape(RoundedRectangle(cornerRadius: 16)).padding(.horizontal, 36)
+                    Button("Войти в Fon-x") {
+                        let clean = nickInput.trimmingCharacters(in: .whitespaces)
+                        if !clean.isEmpty {
+                            username = clean
+                            Task { await store.saveProfile(username: clean, bio: "В сети", avatar: "😎") }
+                        }
+                    }
+                    .buttonStyle(.borderedProminent).tint(theme.accent)
                 }
-                .buttonStyle(.borderedProminent)
-            }
-        } else {
-            NavigationStack {
-                VStack(spacing: 0) {
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            LazyVStack(spacing: 10) {
-                                ForEach(messages) { msg in
-                                    HStack {
-                                        if msg.sender == username { Spacer() }
-                                        VStack(alignment: msg.sender == username ? .trailing : .leading, spacing: 2) {
-                                            if msg.sender != username {
-                                                Text(msg.sender)
-                                                    .font(.caption)
-                                                    .foregroundStyle(.secondary)
-                                            }
-                                            Text(msg.content)
-                                                .padding(.horizontal, 14)
-                                                .padding(.vertical, 10)
-                                                .background(msg.sender == username ? Color.blue : Color(.systemGray5))
-                                                .foregroundStyle(msg.sender == username ? .white : .primary)
-                                                .clipShape(RoundedRectangle(cornerRadius: 16))
+            } else {
+                TabView {
+                    NavigationStack {
+                        List {
+                            ForEach(chatRooms, id: \.id) { item in
+                                NavigationLink {
+                                    ChatDetailView(store: store, username: username, roomId: item.id, roomTitle: item.title, theme: theme)
+                                } label: {
+                                    HStack(spacing: 14) {
+                                        Text(item.avatar)
+                                            .font(.title2)
+                                            .frame(width: 48, height: 48)
+                                            .background(.ultraThinMaterial)
+                                            .clipShape(Circle())
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(item.title).font(.headline)
+                                            Text(item.lastMsg).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                                         }
-                                        if msg.sender != username { Spacer() }
                                     }
-                                    .id(msg.id)
+                                    .padding(.vertical, 4)
                                 }
                             }
-                            .padding()
                         }
-                        .onChange(of: messages) { _ in
-                            if let last = messages.last?.id {
-                                proxy.scrollTo(last, anchor: .bottom)
+                        .scrollContentBackground(.hidden)
+                        .background(LinearGradient(colors: theme.gradient, startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea())
+                        .navigationTitle("Чаты")
+                        .toolbar {
+                            Button { showNewChatAlert = true } label: {
+                                Image(systemName: "square.and.pencil")
+                            }
+                        }
+                        .alert("Новый личный чат", isPresented: $showNewChatAlert) {
+                            TextField("Введи ник друга...", text: $newChatPartner)
+                            Button("Создать") {
+                                let p = newChatPartner.trimmingCharacters(in: .whitespaces)
+                                if !p.isEmpty && p != username {
+                                    let rid = makeRoomId(username, p)
+                                    Task { await store.sendText(sender: username, text: "Привет! 👋", room: rid) }
+                                }
+                                newChatPartner = ""
+                            }
+                            Button("Отмена", role: .cancel) {}
+                        }
+                    }
+                    .tabItem { Label("Чаты", systemImage: "bubble.left.and.bubble.right.fill") }
+                    NavigationStack {
+                        VStack(spacing: 24) {
+                            Image(systemName: "video.circle.fill")
+                                .font(.system(size: 80))
+                                .foregroundStyle(theme.accent)
+                            Text("Звонки Fon-x").font(.title.bold())
+                            Text("Видеосвязь с переключением режима «Громко / Тихо» как в MAX")
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal)
+                            Button {
+                                showCallScreen = true
+                            } label: {
+                                Label("Начать видеозвонок", systemImage: "video.fill")
+                                    .font(.headline)
+                                    .padding()
+                                    .frame(maxWidth: .infinity)
+                                    .background(theme.accent)
+                                    .foregroundStyle(.white)
+                                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                            }
+                            .padding(.horizontal, 40)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(LinearGradient(colors: theme.gradient, startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea())
+                        .navigationTitle("Звонки")
+                    }
+                    .tabItem { Label("Звонки", systemImage: "phone.fill") }
+
+                    NavigationStack {
+                        Form {
+                            Section("Мой профиль (\(username))") {
+                                HStack {
+                                    ForEach(["😎", "🚀", "🦊", "👾", "🔥", "💎", "🐱", "🤖"], id: \.self) { av in
+                                        Button(av) { avatarInput = av }
+                                            .font(.title2)
+                                            .padding(6)
+                                            .background(avatarInput == av ? theme.accent.opacity(0.3) : .clear)
+                                            .clipShape(Circle())
+                                    }
+                                }
+                                TextField("Статус о себе...", text: $bioInput)
+                                Button("Сохранить профиль") {
+                                    Task { await store.saveProfile(username: username, bio: bioInput, avatar: avatarInput) }
+                                }
+                            }
+
+                            Section("Оформление (Темы ТГ)") {
+                                Picker("Тема", selection: $themeRaw) {
+                                    ForEach(FonTheme.allCases) { t in
+                                        Text(t.rawValue).tag(t.rawValue)
+                                    }
+                                }
+                            }
+
+                            Section("Модерация") {
+                                NavigationLink("Жалобы (\(store.reports.count))") {
+                                    List(store.reports) { r in
+                                        VStack(alignment: .leading) {
+                                            Text("\(r.reported_user) • \(r.reason)").bold()
+                                            Text(r.message_text)
+                                            Text("От: \(r.reporter)").font(.caption).foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    .navigationTitle("Жалобы")
+                                    .onAppear { Task { await store.fetchReports() } }
+                                }
+                            }
+
+                            Section {
+                                Button("Выйти из аккаунта", role: .destructive) { username = "" }
+                            }
+                        }
+                        .navigationTitle("Профиль")
+                        .onAppear {
+                            if let p = store.profiles[username] {
+                                bioInput = p.bio
+                                avatarInput = p.avatar
                             }
                         }
                     }
-
-                    Divider()
-
-                    HStack {
-                        TextField("Сообщение...", text: $textInput)
-                            .textFieldStyle(.roundedBorder)
-                        Button {
-                            let t = textInput.trimmingCharacters(in: .whitespacesAndNewlines)
-                            guard !t.isEmpty else { return }
-                            textInput = ""
-                            Task { await send(t) }
-                        } label: {
-                            Image(systemName: "arrow.up.circle.fill")
-                                .font(.title)
-                        }
-                    }
-                    .padding()
+                    .tabItem { Label("Профиль", systemImage: "person.crop.circle.fill") }
                 }
-                .navigationTitle("Fon-x")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    Button("Выйти") { username = "" }
+                .tint(theme.accent)
+                .fullScreenCover(isPresented: $showCallScreen) {
+                    CallScreenView(roomTitle: "Общий звонок Fon-x", theme: theme)
                 }
-                .onAppear {
-                    Task { await fetch() }
-                    timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
-                        Task { await fetch() }
-                    }
-                }
-                .onDisappear { timer?.invalidate() }
+                .onAppear { store.startPolling() }
+                .onDisappear { store.stopPolling() }
             }
         }
-    }
-
-    func fetch() async {
-        guard let url = URL(string: "\(supabaseURL)/rest/v1/messages?select=*&order=id.asc") else { return }
-        var req = URLRequest(url: url)
-        req.setValue(supabaseKey, forHTTPHeaderField: "apikey")
-        req.setValue("Bearer \(supabaseKey)", forHTTPHeaderField: "Authorization")
-        if let (data, _) = try? await URLSession.shared.data(for: req),
-           let list = try? JSONDecoder().decode([ChatMsg].self, from: data) {
-            await MainActor.run {
-                if list != messages { messages = list }
-            }
-        }
-    }
-
-    func send(_ text: String) async {
-        guard let url = URL(string: "\(supabaseURL)/rest/v1/messages") else { return }
-        var req = URLRequest(url: url)
-        req.httpMethod = "POST"
-        req.setValue(supabaseKey, forHTTPHeaderField: "apikey")
-        req.setValue("Bearer \(supabaseKey)", forHTTPHeaderField: "Authorization")
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try? JSONSerialization.data(withJSONObject: ["sender": username, "content": text])
-        _ = try? await URLSession.shared.data(for: req)
-        await fetch()
+        .preferredColorScheme(theme.isDark ? .dark : .light)
     }
 }
+
+struct CallScreenView: View {
+    let roomTitle: String
+    let theme: FonTheme
+    @Environment(\.dismiss) var dismiss
+    @State private var isLoud = true
+    @State private var camOn = true
+    @State private var muted = false
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: theme.gradient, startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            VStack(spacing: 24) {
+                Spacer()
+                RoundedRectangle(cornerRadius: 28)
+                    .fill(.ultraThinMaterial)
+                    .frame(width: 240, height: 310)
+                    .overlay(
+                        VStack(spacing: 12) {
+                            Image(systemName: camOn ? "video.fill" : "video.slash.fill").font(.system(size: 54))
+                            Text(camOn ? "Камера включена" : "Камера выключена").font(.headline)
+                            Text(roomTitle).font(.caption).foregroundStyle(.secondary)
+                        }
+                    )
+                Text(isLoud ? "Звук: Громко" : "Звук: Тихо")
+                    .padding(.horizontal, 16).padding(.vertical, 8).background(.ultraThinMaterial).clipShape(Capsule())
+                Spacer()
+                HStack(spacing: 18) {
+                    Button {
+                        isLoud.toggle()
+                        let s = AVAudioSession.sharedInstance()
+                        try? s.setCategory(.playAndRecord, mode: .voiceChat)
+                        try? s.overrideOutputAudioPort(isLoud ? .speaker : .none)
+                    } label: {
+                        VStack {
+                            Image(systemName: isLoud ? "speaker.wave.3.fill" : "ear.fill")
+                                .frame(width: 56, height: 56).background(theme.accent).foregroundStyle(.white).clipShape(Circle())
+                            Text(isLoud ? "Громко" : "Тихо").font(.caption2)
+                        }
+                    }
+                    Button { camOn.toggle() } label: {
+                        VStack {
+                            Image(systemName: camOn ? "video.fill" : "video.slash.fill")
+                                .frame(width: 56, height: 56).background(camOn ? theme.accent : .gray).foregroundStyle(.white).clipShape(Circle())
+                            Text("Камера").font(.caption2)
+                        }
+                    }
+                    Button { muted.toggle() } label: {
+                        VStack {
+                            Image(systemName: muted ? "mic.slash.fill" : "mic.fill")
+                                .frame(width: 56, height: 56).background(muted ? .gray : theme.accent).foregroundStyle(.white).clipShape(Circle())
+                            Text("Микрофон").font(.caption2)
+                        }
+                    }
+                    Button { dismiss() } label: {
+                        VStack {
+                            Image(systemName: "phone.down.fill")
+                                .frame(width: 56, height: 56).background(.red).foregroundStyle(.white).clipShape(Circle())
+                            Text("Сброс").font(.caption2)
+                        }
+                    }
+                }
+                .padding().background(.ultraThinMaterial).clipShape(RoundedRectangle(cornerRadius: 28))
+            }
+        }
+    }
+}
+// END OF FILE
