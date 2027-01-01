@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 
 enum FonTheme: String, CaseIterable, Identifiable {
     case night = "Ночь (ТГ)"
@@ -38,6 +39,7 @@ struct ContentView: View {
     
     @State private var showThemes = false
     @State private var showMyProfile = false
+    @State private var showCallScreen = false
     @State private var inspectedUser: UserProfile?
     @State private var messageToReport: Message?
     @State private var showReportsAdmin = false
@@ -155,6 +157,10 @@ struct ContentView: View {
                         }
                         ToolbarItem(placement: .topBarTrailing) {
                             HStack(spacing: 12) {
+                                Button { showCallScreen = true } label: {
+                                    Image(systemName: "video.fill")
+                                        .foregroundStyle(theme.accent)
+                                }
                                 Button {
                                     Task { await chat.loadReports() }
                                     showReportsAdmin = true
@@ -169,6 +175,9 @@ struct ContentView: View {
                     }
                     .onAppear { chat.startPolling() }
                     .onDisappear { chat.stopPolling() }
+                    .fullScreenCover(isPresented: $showCallScreen) {
+                        CallScreenView(username: username, theme: theme)
+                    }
                     .sheet(isPresented: $showThemes) {
                         ThemePickerSheet(selectedThemeRaw: $selectedThemeRaw)
                             .presentationDetents([.medium])
@@ -178,7 +187,10 @@ struct ContentView: View {
                             .presentationDetents([.medium])
                     }
                     .sheet(item: $inspectedUser) { user in
-                        UserInspectSheet(user: user, onReportUser: {
+                        UserInspectSheet(user: user, onCall: {
+                            inspectedUser = nil
+                            showCallScreen = true
+                        }, onReportUser: {
                             messageToReport = Message(id: nil, sender: user.username, content: "[Жалоба на профиль]", created_at: nil)
                         })
                         .presentationDetents([.fraction(0.45)])
@@ -187,18 +199,3 @@ struct ContentView: View {
                         get: { messageToReport != nil },
                         set: { if !$0 { messageToReport = nil } }
                     ), titleVisibility: .visible) {
-                        Button("Спам или реклама", role: .destructive) { submitReport("Спам") }
-                        Button("Оскорбления", role: .destructive) { submitReport("Оскорбления") }
-                        Button("Другое нарушение", role: .destructive) { submitReport("Другое") }
-                        Button("Отмена", role: .cancel) {}
-                    }
-                    .sheet(isPresented: $showReportsAdmin) {
-                        ReportsAdminSheet(chat: chat)
-                    }
-                }
-            }
-        }
-        .preferredColorScheme(theme.isDark ? .dark : .light)
-    }
-    
-    func submitReport(_ reason: String) {
