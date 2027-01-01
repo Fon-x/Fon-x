@@ -8,8 +8,8 @@ struct ChatMsg: Codable, Identifiable, Equatable {
 
 struct ContentView: View {
     // ВСТАВЬ СВОИ ДАННЫЕ ИЗ SUPABASE:
-    let supabaseURL = "ВСТАВЬ_СЮДА_PROJECT_URL"
-    let supabaseKey = "ВСТАВЬ_СЮДА_ANON_КЛЮЧ"
+    let supabaseURL = "https://rmirzijdarlvkytxuxnv.supabase.co"
+    let supabaseKey = "sb_publishable_12gPTecGH5uqs5me57Yy9g_IoJzYZBA"
 
     @AppStorage("fonx_user") private var username = ""
     @State private var nickInput = ""
