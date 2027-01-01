@@ -2,7 +2,7 @@ import SwiftUI
 import AVFoundation
 
 struct ChatMsg: Codable, Identifiable, Equatable {
-    let id: Int?
+    let id: Int
     let sender: String
     let content: String
     let room: String?
