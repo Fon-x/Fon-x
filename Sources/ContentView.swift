@@ -256,42 +256,50 @@ struct CallScreenView: View {
                 Text(isLoud ? "Звук: Громко" : "Звук: Тихо")
                     .padding(.horizontal, 16).padding(.vertical, 8).background(.ultraThinMaterial).clipShape(Capsule())
                 Spacer()
-                HStack(spacing: 18) {
+                HStack(spacing: 10) {
                     Button {
                         isLoud.toggle()
                         let s = AVAudioSession.sharedInstance()
                         try? s.setCategory(.playAndRecord, mode: .voiceChat)
                         try? s.overrideOutputAudioPort(isLoud ? .speaker : .none)
                     } label: {
-                        VStack {
+                        VStack(spacing: 6) {
                             Image(systemName: isLoud ? "speaker.wave.3.fill" : "ear.fill")
-                                .frame(width: 56, height: 56).background(theme.accent).foregroundStyle(.white).clipShape(Circle())
-                            Text(isLoud ? "Громко" : "Тихо").font(.caption2)
+                                .frame(width: 50, height: 50).background(theme.accent).foregroundStyle(.white).clipShape(Circle())
+                            Text(isLoud ? "Громко" : "Тихо").font(.caption2).lineLimit(1)
                         }
+                        .frame(maxWidth: .infinity)
                     }
                     Button { camOn.toggle() } label: {
-                        VStack {
+                        VStack(spacing: 6) {
                             Image(systemName: camOn ? "video.fill" : "video.slash.fill")
-                                .frame(width: 56, height: 56).background(camOn ? theme.accent : .gray).foregroundStyle(.white).clipShape(Circle())
-                            Text("Камера").font(.caption2)
+                                .frame(width: 50, height: 50).background(camOn ? theme.accent : .gray).foregroundStyle(.white).clipShape(Circle())
+                            Text("Камера").font(.caption2).lineLimit(1)
                         }
+                        .frame(maxWidth: .infinity)
                     }
                     Button { muted.toggle() } label: {
-                        VStack {
+                        VStack(spacing: 6) {
                             Image(systemName: muted ? "mic.slash.fill" : "mic.fill")
-                                .frame(width: 56, height: 56).background(muted ? .gray : theme.accent).foregroundStyle(.white).clipShape(Circle())
-                            Text("Микрофон").font(.caption2)
+                                .frame(width: 50, height: 50).background(muted ? .gray : theme.accent).foregroundStyle(.white).clipShape(Circle())
+                            Text("Микрофон").font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
                         }
+                        .frame(maxWidth: .infinity)
                     }
                     Button { dismiss() } label: {
-                        VStack {
+                        VStack(spacing: 6) {
                             Image(systemName: "phone.down.fill")
-                                .frame(width: 56, height: 56).background(.red).foregroundStyle(.white).clipShape(Circle())
-                            Text("Сброс").font(.caption2)
+                                .frame(width: 50, height: 50).background(.red).foregroundStyle(.white).clipShape(Circle())
+                            Text("Сброс").font(.caption2).lineLimit(1)
                         }
+                        .frame(maxWidth: .infinity)
                     }
                 }
-                .padding().background(.ultraThinMaterial).clipShape(RoundedRectangle(cornerRadius: 28))
+                .padding(.vertical, 14)
+                .padding(.horizontal, 10)
+                .background(.ultraThinMaterial)
+                .clipShape(RoundedRectangle(cornerRadius: 28))
+                .padding(.horizontal, 16)
             }
         }
     }
