@@ -17,5 +17,8 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: "Fon-x"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSCameraUsageDescription: "Для видеозвонков и съёмки фото и видео в чат"
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Для голосовых сообщений и звонков"
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Для отправки фото и видео из галереи"
         PRODUCT_BUNDLE_IDENTIFIER: com.fonx.app
         PRODUCT_NAME: FonX
