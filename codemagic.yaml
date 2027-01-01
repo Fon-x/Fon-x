@@ -11,20 +11,21 @@ workflows:
           xcodegen generate
       - name: Build unsigned IPA
         script: |
-          xcodebuild clean build \
+          xcodebuild archive \
             -project FonX.xcodeproj \
             -scheme FonX \
             -configuration Release \
             -sdk iphoneos \
             -arch arm64 \
-            SYMROOT="$PWD/build_output" \
+            -archivePath "$PWD/FonX.xcarchive" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
           mkdir -p Payload
-          cp -r "$PWD/build_output/Release-iphoneos/FonX.app" Payload/
+          cp -r "$PWD/FonX.xcarchive/Products/Applications/FonX.app" Payload/
           chmod +x Payload/FonX.app/FonX
           codesign --force --sign - Payload/FonX.app
+          ls -lh Payload/FonX.app/FonX
           ditto -c -k --sequesterRsrc --keepParent Payload Fon-x.ipa
     artifacts:
       - Fon-x.ipa
