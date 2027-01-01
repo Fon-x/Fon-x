@@ -9,21 +9,12 @@ targets:
     type: application
     platform: iOS
     sources:
-      - path: Sources
+      - Sources
+    info:
+      path: Info.plist
     settings:
       base:
         SWIFT_VERSION: "5.0"
         ARCHS: arm64
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: "Fon-x"
-        INFOPLIST_KEY_CFBundleExecutable: FonX
-        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
-        INFOPLIST_KEY_NSCameraUsageDescription: "Для видеозвонков и съёмки фото в чат"
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Для голосовых сообщений и звонков"
-        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Для отправки фото и видео из галереи"
         PRODUCT_BUNDLE_IDENTIFIER: com.fonx.messenger
         PRODUCT_NAME: FonX
-        MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "1"
