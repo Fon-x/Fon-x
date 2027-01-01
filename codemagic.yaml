@@ -1,31 +1,29 @@
 workflows:
   ios-workflow:
     name: Build Fon-x
-    max_build_duration: 30
+    max_build_duration: 15
     environment:
       xcode: latest
     scripts:
-      - name: Generate Xcode project
+      - name: Build IPA
         script: |
+          set -e
           brew install xcodegen
           xcodegen generate
-      - name: Build unsigned IPA
-        script: |
-          xcodebuild archive \
+          xcodebuild clean build \
             -project FonX.xcodeproj \
             -scheme FonX \
             -configuration Release \
             -sdk iphoneos \
             -arch arm64 \
-            -archivePath "$PWD/FonX.xcarchive" \
+            SYMROOT="$PWD/build" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
           mkdir -p Payload
-          cp -r "$PWD/FonX.xcarchive/Products/Applications/FonX.app" Payload/
+          cp -r "$PWD/build/Release-iphoneos/FonX.app" Payload/
           chmod +x Payload/FonX.app/FonX
           codesign --force --sign - Payload/FonX.app
-          ls -lh Payload/FonX.app/FonX
           ditto -c -k --sequesterRsrc --keepParent Payload Fon-x.ipa
     artifacts:
       - Fon-x.ipa
